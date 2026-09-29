@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Power Automate「D365ライセンス超過警告」調査報告書 — 仕組みの解説と確認手順</title>
+<style>
+  :root{
+    --navy:#1a3a5c; --navy2:#254e77; --blue:#2f6fb2; --lightblue:#eaf2fa;
+    --amber:#b45309; --amberbg:#fff7e6;
+    --green:#1a7a4a; --greenbg:#e9f7ef;
+    --red:#b3261e; --redbg:#fdecea;
+    --gray:#5f6b7a; --border:#d7dee8; --bg:#f5f7fa; --ink:#1f2937;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:"Yu Gothic UI","Meiryo","Hiragino Kaku Gothic ProN",sans-serif; background:var(--bg); color:var(--ink); line-height:1.85; font-size:15px;}
+  .wrap{max-width:1080px; margin:0 auto; padding:0 20px 80px;}
+  header{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 60%,var(--blue) 100%); color:#fff; padding:44px 20px 36px;}
+  header .inner{max-width:1080px; margin:0 auto;}
+  header .tag{display:inline-block; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.35); border-radius:20px; padding:2px 14px; font-size:12.5px; letter-spacing:.05em; margin-bottom:14px;}
+  header h1{font-size:26px; line-height:1.5; margin-bottom:10px;}
+  header p.sub{font-size:14px; opacity:.9;}
+  header p.meta{font-size:12.5px; opacity:.75; margin-top:14px;}
+  nav.toc{background:#fff; border:1px solid var(--border); border-radius:10px; padding:22px 26px; margin:-26px 0 34px; box-shadow:0 3px 12px rgba(20,40,70,.08);}
+  nav.toc h2{font-size:15px; color:var(--navy); margin-bottom:10px;}
+  nav.toc ol{padding-left:22px;}
+  nav.toc li{margin:4px 0; font-size:14px;}
+  nav.toc a{color:var(--blue); text-decoration:none;}
+  nav.toc a:hover{text-decoration:underline;}
+  section{background:#fff; border:1px solid var(--border); border-radius:10px; padding:30px 34px; margin-bottom:30px; box-shadow:0 2px 8px rgba(20,40,70,.05);}
+  h2.sec{font-size:20px; color:var(--navy); border-left:6px solid var(--blue); padding-left:14px; margin-bottom:20px; line-height:1.5;}
+  h3{font-size:16.5px; color:var(--navy2); margin:26px 0 10px; padding-bottom:5px; border-bottom:2px solid var(--lightblue);}
+  h4{font-size:15px; color:var(--navy2); margin:18px 0 8px;}
+  p{margin:8px 0;}
+  ul,ol{padding-left:26px; margin:8px 0;}
+  li{margin:4px 0;}
+  table{width:100%; border-collapse:collapse; margin:14px 0; font-size:13.5px;}
+  th{background:var(--navy2); color:#fff; padding:9px 12px; text-align:left; font-weight:600; border:1px solid var(--navy2);}
+  td{padding:9px 12px; border:1px solid var(--border); vertical-align:top; background:#fff;}
+  tr:nth-child(even) td{background:#f8fafc;}
+  .scroll{overflow-x:auto;}
+  .callout{border-radius:8px; padding:16px 20px; margin:16px 0; border-left:6px solid;}
+  .callout .ttl{font-weight:700; margin-bottom:6px; display:block;}
+  .co-key{background:var(--lightblue); border-color:var(--blue);}
+  .co-key .ttl{color:var(--navy2);}
+  .co-warn{background:var(--amberbg); border-color:var(--amber);}
+  .co-warn .ttl{color:var(--amber);}
+  .co-ok{background:var(--greenbg); border-color:var(--green);}
+  .co-ok .ttl{color:var(--green);}
+  .co-risk{background:var(--redbg); border-color:var(--red);}
+  .co-risk .ttl{color:var(--red);}
+  .step{display:flex; gap:16px; margin:18px 0; background:#fbfcfe; border:1px solid var(--border); border-radius:10px; padding:18px 20px;}
+  .step .num{flex-shrink:0; width:44px; height:44px; border-radius:50%; background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:700;}
+  .step .body{flex:1;}
+  .step .body .t{font-weight:700; color:var(--navy); font-size:15.5px; margin-bottom:6px;}
+  .path{background:#eef3f9; border:1px solid #c8d6e8; border-radius:6px; padding:8px 14px; font-size:13.5px; margin:8px 0; color:var(--navy2);}
+  .path b{color:var(--navy);}
+  code,.mono{font-family:"Consolas","Courier New",monospace; background:#f0f3f7; border:1px solid #dde4ee; border-radius:4px; padding:1px 6px; font-size:13px;}
+  pre{background:#22303f; color:#dce6f2; border-radius:8px; padding:16px 18px; overflow-x:auto; font-size:12.5px; line-height:1.6; margin:12px 0;}
+  pre code{background:none; border:none; color:inherit; padding:0;}
+  .flowchart{margin:20px 0;}
+  .q{background:#fff; border:2px solid var(--blue); border-radius:10px; padding:14px 18px; margin:0 auto; max-width:720px; text-align:center; font-weight:600; color:var(--navy);}
+  .branch{display:flex; gap:14px; max-width:900px; margin:0 auto; flex-wrap:wrap;}
+  .branch>div{flex:1; min-width:240px;}
+  .arrow{ text-align:center; color:var(--gray); font-size:13px; padding:6px 0; font-weight:600;}
+  .ans{border-radius:10px; padding:12px 16px; font-size:13.5px;}
+  .ans.a{background:var(--greenbg); border:2px solid var(--green);}
+  .ans.b{background:var(--lightblue); border:2px solid var(--blue);}
+  .ans.c{background:var(--amberbg); border:2px solid var(--amber);}
+  .ans.d{background:var(--redbg); border:2px solid var(--red);}
+  .ans b{display:block; margin-bottom:4px;}
+  .badge{display:inline-block; border-radius:4px; padding:0 8px; font-size:12px; font-weight:700; color:#fff; margin-right:6px;}
+  .bg-a{background:var(--green);} .bg-b{background:var(--blue);} .bg-c{background:var(--amber);} .bg-r{background:var(--red);}
+  .small{font-size:12.5px; color:var(--gray);}
+  a.ext{color:var(--blue);}
+  footer{max-width:1080px; margin:0 auto; padding:10px 20px 40px; font-size:12px; color:var(--gray); text-align:center;}
+  .checkbox-list li{list-style:none; position:relative; padding-left:28px; margin:7px 0;}
+  .checkbox-list li::before{content:"☐"; position:absolute; left:0; color:var(--blue); font-size:17px; top:-1px;}
+</style>
+</head>
+<body>
+<header>
+  <div class="inner">
+    <span class="tag">Power Platform ガバナンス調査シリーズ</span>
+    <h1>Power Automate「Dynamics 365 ライセンス超過警告」調査報告書<br><span style="font-size:18px; font-weight:500;">— 警告の仕組みの解説と、素人でもできる確認手順・判断ガイド —</span></h1>
+    <p class="sub">Power Platform 管理センターの棚卸で発覚した「D365 Premium のフローを含むため追加割り当てが必要」という警告について、①そもそも何が起きているのか、②何をどう確認すればよいか、③「問題なし／ライセンス追加／改修」のどれを選ぶべきかを整理する。</p>
+    <p class="meta">作成日: 2026年7月30日 ｜ 前提権限: Power Platform 管理者 + 当該フローの共同所有者（いずれも取得済み） ｜ 出典: Microsoft Learn 公式ドキュメント（本文中にリンク）</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+<nav class="toc">
+  <h2>目次</h2>
+  <ol>
+    <li><a href="#s1">結論サマリー — 最初に全体像をつかむ</a></li>
+    <li><a href="#s2">何が起きているのか（仕組みの解説）</a></li>
+    <li><a href="#s3">警告の正体 — 管理センター「要注意」レポートの読み方</a></li>
+    <li><a href="#s4">確認手順 Step 1〜6（画面操作つき）</a></li>
+    <li><a href="#s5">判定フローチャート</a></li>
+    <li><a href="#s6">判定結果ごとの対処方法（ケースA/B/C）</a></li>
+    <li><a href="#s7">放置した場合のリスクとタイムライン</a></li>
+    <li><a href="#s8">作成者ヒアリング＆確認チェックリスト</a></li>
+    <li><a href="#s9">本調査で確定できなかった事項（不明事項）</a></li>
+    <li><a href="#s10">出典一覧</a></li>
+  </ol>
+</nav>
+
+<!-- ============ 1. 結論サマリー ============ -->
+<section id="s1">
+  <h2 class="sec">1. 結論サマリー — 最初に全体像をつかむ</h2>
+
+  <div class="callout co-key">
+    <span class="ttl">■ 警告の正体（1行で言うと）</span>
+    <p>D365ライセンスに含まれる Power Automate の利用権は「<b>D365アプリを支えるためのフロー（アプリコンテキスト内）</b>」に限ってプレミアムコネクタの使用を許すという条件付きの権利であり、管理センターは当該フローを「<b>その条件を満たしていない可能性がある（コンテキスト外）</b>」と検知して警告を出している——というのが最も可能性の高い構図です。</p>
+  </div>
+
+  <p>つまり「D365ライセンスを買って割り当てたのに、なぜ？」という疑問への答えは、<b>ライセンスの本数が足りないのではなく、ライセンスの"使い方の条件"に合っていない可能性がある</b>、ということです。D365ライセンスは「D365というアプリケーションを使う権利＋そのアプリを支える自動化の権利」のセットであり、「プレミアムコネクタを自由に使える権利」ではありません。</p>
+
+  <h3>調査の結末は3パターンのどれかに落ちる</h3>
+  <div class="scroll"><table>
+    <tr><th style="width:110px;">ケース</th><th>状態</th><th>必要な対応</th><th>費用</th></tr>
+    <tr>
+      <td><span class="badge bg-a">ケースA</span>問題なし</td>
+      <td>フローがD365アプリの入った環境にあり、DataverseコネクタでDynamicsのデータ（エンティティ）と通信している → 公式ルール上「自動的にコンテキスト内」とみなされ<b>適用除外</b></td>
+      <td>実質なし（表示を消すための再保存等のみ）</td>
+      <td>0円</td>
+    </tr>
+    <tr>
+      <td><span class="badge bg-b">ケースB</span>関連付けで解消</td>
+      <td>フローは実際にD365/モデル駆動アプリを支えており同じデータソースを使っているが、システム上その関係が認識されていない</td>
+      <td>フローとアプリの「<b>関連付け</b>」を設定（画面操作 or PowerShell、数分で完了）</td>
+      <td>0円</td>
+    </tr>
+    <tr>
+      <td><span class="badge bg-c">ケースC</span>要対応</td>
+      <td>フローが実質スタンドアロン（D365は入力フォーム代わりに使っただけで、フローがアプリを"支えている"構図になっていない）→ D365ライセンスではカバーされない</td>
+      <td>①Power Automate Premium（人単位）／②Processライセンス（フロー単位）／③従量課金／④標準コネクタ構成への改修——のいずれかを選択</td>
+      <td>選択肢による（§6.3参照）</td>
+    </tr>
+  </table></div>
+
+  <div class="callout co-ok">
+    <span class="ttl">■ 今すぐ止まるわけではない（焦らなくてよい）</span>
+    <p>Microsoft公式の適用（エンフォースメント）ルールでは、管理者への通知から<b>90日間は是正期間</b>です。90日経過で環境の作成・コピー・復元などの管理操作が制限され、<b>通知から合計180日</b>を過ぎるとフロー停止を含む措置が「実施され得る」段階になります。落ち着いて本報告書のStep 1〜6で事実確認をしてから判断すれば間に合います。</p>
+  </div>
+
+  <div class="callout co-warn">
+    <span class="ttl">■ ただし1点だけ早めに確認したい「別の論点」</span>
+    <p>ヒアリング内容から、D365は「Formsで作れない入力フォーム（バリデーション付き）」の代わりに導入された模様です。もしその<b>入力フォーム（モデル駆動アプリ等）を複数の社員が使っている</b>場合、フローのライセンス以前に「<b>アプリを使う人全員分</b>のD365（またはPower Apps）ライセンスが必要」という別のライセンス問題が潜んでいる可能性があります（§6.4）。作成者へのヒアリングで「誰が何人そのフォームに入力しているか」を必ず確認してください。</p>
+  </div>
+</section>
+
+<!-- ============ 2. 仕組みの解説 ============ -->
+<section id="s2">
+  <h2 class="sec">2. 何が起きているのか（仕組みの解説）</h2>
+
+  <h3>2-1. まず前提: Power Automateのコネクタには「標準」と「プレミアム」がある</h3>
+  <p>Power Automateのフローは「コネクタ」（Forms、SharePoint、Dataverse、SQLなどの接続部品）を組み合わせて作ります。コネクタは2種類に分かれます。</p>
+  <div class="scroll"><table>
+    <tr><th style="width:130px;">種別</th><th>代表例</th><th>使うのに必要なライセンス</th></tr>
+    <tr><td><b>標準コネクタ</b></td><td>Forms、SharePoint、Outlook、Teams、OneDrive、Approvals など</td><td>Microsoft 365（E3等）だけでOK</td></tr>
+    <tr><td><b>プレミアムコネクタ</b></td><td><b>Dataverse（＝D365のデータ基盤）</b>、SQL Server、HTTP、カスタムコネクタ など</td><td>Power Automate Premium／Power Apps Premium／D365ライセンス（※条件付き）等が必要</td></tr>
+  </table></div>
+  <p>今回のフローは「Formsで作れないためD365を使った」とのことなので、ほぼ確実に<b>Dataverseコネクタ（プレミアム）</b>をトリガーまたはアクションに使っています。これが警告文の「プレミアムのフロー」の意味です。</p>
+
+  <h3>2-2. D365ライセンスに含まれるPower Automateの権利は「条件付き」</h3>
+  <p><a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/faqs" target="_blank" rel="noopener">Microsoft公式FAQ</a>によると、D365ライセンス（Sales/Customer Service/Field Service/Finance等のEnterprise・Professional・Team Members）には次のPower Automate機能が含まれます。</p>
+  <ul>
+    <li>自動化フロー・スケジュールフロー・ボタンフローの作成と実行</li>
+    <li>標準コネクタへのアクセス（無条件）</li>
+    <li>プレミアムコネクタへのアクセス —— <b>ただし「アプリコンテキスト内」に限る</b></li>
+    <li>1日のアクション上限: Enterprise/Professional＝40,000、<b>Team Members＝6,000</b></li>
+  </ul>
+  <p>公式ドキュメントの原文はこうです（要旨）:</p>
+  <div class="callout co-key">
+    <span class="ttl">公式ルール（<a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/faqs" target="_blank" rel="noopener">Power Automate ライセンスFAQ</a>より）</span>
+    <p>「Power AutomateでDynamics 365ライセンスを使用する場合、<b>フローはDynamics 365アプリケーションのコンテキスト内で実行する必要があります</b>。これは、トリガーまたはアクションにDynamics 365アプリケーションと同じデータソースを使用することを指します。フローがDynamics 365アプリケーションとは関係のないスタンドアロンのPower Automateアクションを消費する場合、<b>スタンドアロンPower Automateライセンスを購入する必要があります</b>。」</p>
+  </div>
+
+  <h3>2-3. 「アプリコンテキスト内」かどうかの判定基準（公式の3つの自問）</h3>
+  <p>公式FAQは、コンテキスト内かどうかを簡単に判定する方法として次の3つの質問を挙げています。<b>3つすべてに「はい」ならコンテキスト内</b>です。</p>
+  <ol>
+    <li>そのフローは、<b>D365アプリ（またはPower Appsアプリ）をサポートするために</b>作られたか？</li>
+    <li>関連するアプリが削除されたら、<b>フローも一緒に削除してよい</b>か？（アプリなしでもフローだけ動かし続けたい＝スタンドアロンの疑い）</li>
+    <li>フローは<b>アプリと同じデータソース</b>と通信しているか？</li>
+  </ol>
+
+  <h3>2-4. 自動的に「コンテキスト内」とみなされ適用除外になる救済ルール</h3>
+  <p>ここが今回の判断で最も重要なポイントです。<a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/when-flows-are-turned-off" target="_blank" rel="noopener">公式ドキュメント「プレミアムフローがライセンス適用の対象となる場合」</a>には、D365ライセンス所有者のフローについて次の例外（適用除外）が明記されています。</p>
+  <div class="callout co-ok">
+    <span class="ttl">適用除外ルール（原文要旨）</span>
+    <p>「<b>Dataverseコネクタを使用して環境にあるDynamicsエンティティと通信する</b>か、財務と運用などのファーストパーティのDynamicsコネクタを使用するDynamics 365ライセンスユーザーのフローは、<b>自動的に環境にあるDynamics 365アプリのコンテキストにあるとみなされ、適用から除外されます</b>。」</p>
+  </div>
+  <p>逆に、<b>適用（警告→将来的な停止措置）の対象</b>になるのは次の場合です。</p>
+  <div class="callout co-risk">
+    <span class="ttl">適用対象ルール（原文要旨）</span>
+    <p>「Dynamics 365ライセンスを持つフロー所有者が作成したPremiumフローだが、<b>フローがDynamics環境にない</b>か、<b>フローがDynamicsエンティティと対話していない</b>。」</p>
+  </div>
+  <p>かみ砕くと、判断の分かれ目は次の2点です。</p>
+  <ul>
+    <li><b>環境</b>: フローが置かれている環境は、D365アプリが展開された環境（いわゆるDynamics環境）か？ それとも既定(Default)環境や普通のDataverse環境か？</li>
+    <li><b>データ</b>: フローが読み書きしているのは、Dynamicsの標準エンティティ（取引先企業・サポート案件など）か？ それとも自作のカスタムテーブルか？</li>
+  </ul>
+  <p>今回のケースは「バリデーションのためだけにD365を導入した」という経緯なので、<b>「D365環境ではあるが、実際に使っているのは自作テーブルだけ」「そもそもD365アプリ本体は使っていない」といった中間的な状態</b>である可能性が高く、だからこそ管理センターが「コンテキスト外の疑いあり」と検知したと考えられます。ここは推測であり、Step 2〜3の実地確認で確定させます。</p>
+
+  <h3>2-5. もう1つの重要ルール: 「誰のライセンスで評価されるか」はフローの種類で決まる</h3>
+  <div class="scroll"><table>
+    <tr><th style="width:220px;">フローの種類</th><th>ライセンスを持っているべき人</th><th>補足</th></tr>
+    <tr><td><b>自動化フロー</b>（「レコードが作成されたとき」等のトリガー）／<b>スケジュールフロー</b></td><td><b>フロー所有者だけ</b></td><td>誰がデータを入れてフローが起動しても、評価されるのは所有者のライセンスのみ。フロー内の接続に使うアカウントも無関係。</td></tr>
+    <tr><td><b>インスタントフロー</b>（手動ボタン、Power Appsから起動）</td><td><b>実行する全ユーザー</b></td><td>プレミアムコネクタを含む場合、ボタンを押す人全員にPremium相当のライセンスが必要。人数が多いならProcessライセンス（フロー単位）が有利。</td></tr>
+    <tr><td>プロセスライセンス割当済みフロー</td><td>誰も不要（フロー自体がライセンス保持）</td><td>実行ユーザー数無制限・250,000アクション/日。</td></tr>
+  </table></div>
+  <p>今回のフローが「フォーム入力→自動起動」型（自動化フロー）であれば、<b>ライセンスが問われるのは所有者1名だけ</b>です。作成者にD365ライセンスを割り当て済みという現状の構えは、この点では方向性として合っています。問題は前述の「コンテキスト」条件だけです。</p>
+</section>
+
+<!-- ============ 3. 警告の正体 ============ -->
+<section id="s3">
+  <h2 class="sec">3. 警告の正体 — 管理センター「要注意」レポートの読み方</h2>
+
+  <h3>3-1. 見ていた画面の位置づけ</h3>
+  <p>棚卸で確認された画面は、Power Platform管理センターの<b>ライセンス使用量レポート（プレビュー機能）</b>です。</p>
+  <div class="path"><b>Power Platform 管理センター</b>（admin.powerplatform.microsoft.com）→ 左メニュー<b>［ライセンス］</b>→ 製品で<b>［Power Automate］</b>→<b>［要約］タブ</b>（テナント全体）または<b>［環境］タブ</b>（環境ごと）</div>
+  <p>このページの<b>「要注意」</b>セクションが、ライセンス上の問題があるフローの一覧です。<a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/view-license-consumption-power-automate" target="_blank" rel="noopener">公式ドキュメント</a>によると、「要注意」に載る理由は次の3分類です。</p>
+  <div class="scroll"><table>
+    <tr><th style="width:60px;">#</th><th style="width:280px;">分類</th><th>意味</th></tr>
+    <tr><td>①</td><td>所有者が存在しないフロー</td><td>所有者が退職等でいなくなったプレミアムフロー</td></tr>
+    <tr><td>②</td><td>標準ライセンス／期限切れライセンスで動くスタンドアロンのプレミアムフロー</td><td>所有者がM365のみ、または試用版が切れた等</td></tr>
+    <tr><td>③</td><td><b>コンテキスト外フロー</b></td><td><b>Power Apps／Copilot Studio／Dynamics 365 のライセンスを利用しているが、そのアプリのコンテキスト内では動作していないフロー</b> ← 今回はおそらくこれ</td></tr>
+  </table></div>
+
+  <h3>3-2. レポートの特性（読み違えないための注意）</h3>
+  <ul>
+    <li><b>プレビュー機能</b>である（正式リリース前の参考情報。ただし適用の仕組み自体は正式運用）。</li>
+    <li>データは<b>約48時間遅れ</b>で更新される。対処後すぐには消えない。</li>
+    <li>対処（ライセンス割当・関連付け）後は<b>フローを一度編集して保存</b>するとライセンス状態が再評価される。PowerShellのレポート反映は最大24時間、Power Automateポータルの警告バナーは<b>最大7日</b>残ることがある。</li>
+    <li>フローごとに「所有者のメール／フロー名／前回実行日／ライセンスSKU／プレミアム機能の有無／フローのタイプ」が見え、<b>CSVダウンロード</b>もできる（生成後5日間は再ダウンロード可）。</li>
+  </ul>
+
+  <h3>3-3. 適用（エンフォースメント）の全体フロー</h3>
+  <p><a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/when-flows-are-turned-off" target="_blank" rel="noopener">公式ドキュメント</a>によると、警告から停止までの流れは次のとおりです。</p>
+  <div class="scroll"><table>
+    <tr><th style="width:180px;">タイミング</th><th>何が起きるか</th></tr>
+    <tr><td>検知時</td><td>ライセンスを必要とするフローが<b>管理者にメールで通知</b>され、管理センターレポートに表示される</td></tr>
+    <tr><td>通知から90日以内</td><td><b>是正期間</b>。管理者はライセンス割当・関連付け・改修などの対応を行う</td></tr>
+    <tr><td>90日経過後</td><td>環境の作成・コピー・復元など<b>環境ライフサイクル操作が無効化</b>される</td></tr>
+    <tr><td>さらに90日後（計180日）</td><td><b>フローの停止を含む強制措置</b>が実施され得る</td></tr>
+  </table></div>
+  <p class="small">※これとは別に「所有者がプレミアムライセンスを失った場合」は性能低下→通知→14日でフロー停止という短いタイムラインが適用されます（今回は所有者にD365ライセンスがあるため該当しない見込み）。</p>
+</section>
+
+<!-- ============ 4. 確認手順 ============ -->
+<section id="s4">
+  <h2 class="sec">4. 確認手順 Step 1〜6（画面操作つき）</h2>
+  <p>前提権限は揃っています（Power Platform管理者＝Step 1・3・4、フロー共同所有者＝Step 2・5）。各Stepで「何のために確認するのか」も書いています。メモを取りながら順に進めてください。</p>
+
+  <div class="step"><div class="num">1</div><div class="body">
+    <div class="t">管理センターで、警告対象フローの「事実」を控える</div>
+    <p><b>目的:</b> どのフローが・どの理由分類で・誰のどのライセンスで検知されているかを正確に把握する。</p>
+    <div class="path"><b>管理センター → ライセンス → Power Automate → 要約タブ →「要注意」→「詳細を表示」</b></div>
+    <ul class="checkbox-list">
+      <li>対象フロー名（複数ないか？ 今回の1本だけか？）</li>
+      <li>要注意の<b>理由分類</b>（所有者不在／標準・期限切れ／<b>コンテキスト外</b> のどれか）</li>
+      <li>所有者のメールアドレス（＝ヒアリング相手と一致するか）</li>
+      <li>「License」列のSKU名（例: Dynamics 365 ○○○ — <b>正確な製品名</b>を控える）</li>
+      <li>「プレミアム機能」列＝はい になっているか</li>
+      <li>「フローのタイプ」列（自動化／スケジュール／インスタント）</li>
+      <li>CSVをダウンロードして証跡として保存</li>
+    </ul>
+  </div></div>
+
+  <div class="step"><div class="num">2</div><div class="body">
+    <div class="t">フローの中身を確認する（共同所有者権限で）</div>
+    <p><b>目的:</b> 「どのコネクタを使い、どのデータを読み書きしているか」を特定する。判定の材料の中心。</p>
+    <div class="path"><b>make.powerautomate.com</b> → 対象の環境を右上で選択 → 左メニュー<b>［マイフロー］→［自分と共有］タブ</b> → 対象フローをクリック（詳細ページが開く）</div>
+    <p>詳細ページで見るもの:</p>
+    <ul class="checkbox-list">
+      <li><b>「詳細」欄の「種類」</b>: 自動化／スケジュール済み／インスタント のどれか（§2-5の「誰のライセンスか」が決まる）</li>
+      <li><b>「詳細」欄の「プラン」</b>: フローが現在どのライセンスプランで動いているかの表示</li>
+      <li>右下の<b>「関連アプリ」タイル</b>: アプリとの関連付けが既にあるか（空欄なら未関連付け）</li>
+    </ul>
+    <p>次に<b>［編集］</b>を押してフローの設計画面を開き、上から順に全ステップを控えます:</p>
+    <ul class="checkbox-list">
+      <li><b>トリガー</b>は何か（例:「Dataverse: 行が追加されたとき」ならプレミアム）</li>
+      <li>各アクションの<b>コネクタ名</b>を全部書き出す（コネクタ選択画面で「PREMIUM」バッジが付くものがプレミアム）</li>
+      <li>Dataverseコネクタを使っている場合、<b>対象テーブル名</b>を控える —— ここが最重要。<br>
+      　・<b>Dynamics標準エンティティ</b>（取引先企業/Account、取引先担当者/Contact、サポート案件/Incident 等）か<br>
+      　・<b>自作のカスタムテーブル</b>（テーブル論理名に <code>cr○○○_</code> や独自の接頭辞が付くもの）か</li>
+    </ul>
+  </div></div>
+
+  <div class="step"><div class="num">3</div><div class="body">
+    <div class="t">フローが置かれている「環境」の素性を確認する</div>
+    <p><b>目的:</b> 適用除外ルールの条件「Dynamics環境にあるか」を確かめる。</p>
+    <div class="path"><b>管理センター → 環境 → （フローがある環境を選択）</b></div>
+    <ul class="checkbox-list">
+      <li>環境の詳細画面で <b>「Dynamics 365 アプリを有効にする」＝はい</b> になっているか（環境作成時の設定。「はい」ならDynamics環境）</li>
+      <li><b>［リソース］→［Dynamics 365 アプリ］</b>に、Sales・Customer Service等の<b>D365アプリがインストールされているか</b></li>
+      <li>フローと、作成者が作った入力フォーム（モデル駆動アプリ等）が<b>同じ環境にあるか</b></li>
+    </ul>
+  </div></div>
+
+  <div class="step"><div class="num">4</div><div class="body">
+    <div class="t">所有者（と利用者）のライセンスを正確に確認する</div>
+    <p><b>目的:</b> 「D365ライセンス」の正確なSKUによって権利の範囲が大きく違うため。</p>
+    <div class="path"><b>Microsoft 365 管理センター</b>（admin.microsoft.com）→ ユーザー → アクティブなユーザー → 対象者 → ［ライセンスとアプリ］</div>
+    <ul class="checkbox-list">
+      <li>割り当てられているD365ライセンスの<b>正式名称</b>（例: Dynamics 365 Sales Enterprise／Sales Professional／<b>Team Members</b>）</li>
+      <li><b>Team Membersだった場合は要注意</b>: アクション上限が1日6,000と小さく、そもそもTeam Membersの利用権では作れる業務範囲自体が限定的</li>
+      <li>入力フォーム（アプリ）を使っている社員は誰か・何人か → その人たちのライセンスも確認（§6.4の論点）</li>
+    </ul>
+  </div></div>
+
+  <div class="step"><div class="num">5</div><div class="body">
+    <div class="t">作成者ヒアリングで「フローとアプリの関係」を確定させる</div>
+    <p><b>目的:</b> §2-3の「3つの自問」に答えるための情報を得る。聞くことは§8のチェックリストにまとめてあります。核心は次の3つ:</p>
+    <ul>
+      <li>このフローは、D365上に作ったフォーム／アプリを<b>支えるための</b>ものか？（それともフォームはただの入口で、フローの本来の目的は別業務か）</li>
+      <li>そのフォーム／アプリを廃止したら、フローも一緒に廃止してよいか？</li>
+      <li>フローが読み書きするデータソースは、フォーム／アプリと<b>同じ</b>か？</li>
+    </ul>
+  </div></div>
+
+  <div class="step"><div class="num">6</div><div class="body">
+    <div class="t">§5の判定フローチャートに当てはめて、ケースA/B/Cを確定する</div>
+    <p>Step 1〜5で集めた事実を次章のチャートに流し込めば、機械的に判定できます。</p>
+  </div></div>
+
+  <h3>参考: テナント全体を一括棚卸しするPowerShell（任意）</h3>
+  <p>今後の定期棚卸用に、公式FAQ記載の「停止リスクのあるフロー」一括抽出スクリプトを載せておきます（Power Apps管理者用PowerShellモジュールが必要）。</p>
+<pre><code>$environments = Get-AdminPowerAppEnvironment
+$allFlows = @()
+foreach ($env in $environments) {
+    $flows = Get-AdminFlowAtRiskOfSuspension -EnvironmentName $env.EnvironmentName
+    $allFlows += $flows
+}
+$allFlows | Export-Csv -Path "flows_at_risk.csv" -NoTypeInformation</code></pre>
+  <p class="small">※対処後もこの結果への反映には最大24時間かかります。フローを編集→保存すると再評価が走ります。</p>
+</section>
+
+<!-- ============ 5. 判定フローチャート ============ -->
+<section id="s5">
+  <h2 class="sec">5. 判定フローチャート</h2>
+
+  <div class="flowchart">
+    <div class="q">Q1. フローはプレミアムコネクタ（Dataverse含む）をトリガーまたはアクションに使っているか？（Step 2）</div>
+    <div class="arrow">いいえ ↓ の場合</div>
+    <div class="ans a" style="max-width:720px; margin:0 auto;"><b>プレミアム不使用 → 警告は別要因（所有者不在等）の可能性</b>Step 1の「理由分類」を再確認。標準コネクタのみならD365ライセンス自体不要の可能性もある。</div>
+    <div class="arrow">はい ↓</div>
+    <div class="q">Q2. フローの種類は？（Step 2「種類」欄）</div>
+    <div class="arrow">インスタント（手動ボタン/Power Apps起動）の場合 → <b>実行者全員</b>のライセンスが問われる点に注意して以降を読む ／ 自動化・スケジュールの場合 → 所有者だけが対象。↓へ</div>
+    <div class="q">Q3. フローは「D365アプリが入った環境」にあり、かつDataverseコネクタで<b>Dynamicsエンティティ</b>（またはD365ファーストパーティコネクタ）と通信しているか？（Step 2＋3）</div>
+    <div class="branch">
+      <div>
+        <div class="arrow">はい ↓</div>
+        <div class="ans a"><b><span class="badge bg-a">ケースA</span>自動的にコンテキスト内＝適用除外</b>追加ライセンス不要。§6.1の手順で表示をクリアし、証跡を残して完了。</div>
+      </div>
+      <div>
+        <div class="arrow">いいえ ↓</div>
+        <div class="ans b" style="border-style:dashed;"><b>Q4へ</b>（環境にD365アプリがない／カスタムテーブルのみ使用 等）</div>
+      </div>
+    </div>
+    <div class="arrow">↓</div>
+    <div class="q">Q4. フローはD365上のアプリ（モデル駆動アプリ等）を<b>支えるため</b>に作られ、アプリと<b>同じデータソース</b>を使っているか？（§2-3の3つの自問がすべて「はい」か）（Step 5）</div>
+    <div class="branch">
+      <div>
+        <div class="arrow">はい ↓</div>
+        <div class="ans b"><b><span class="badge bg-b">ケースB</span>コンテキスト内だが未認識 → アプリに関連付け</b>§6.2の手順で関連付けを設定（0円・数分）。設定後に警告が消えるか経過観察。</div>
+      </div>
+      <div>
+        <div class="arrow">いいえ ↓</div>
+        <div class="ans c"><b><span class="badge bg-c">ケースC</span>コンテキスト外＝D365ライセンスではカバー不可</b>§6.3で「ライセンス追加」か「改修」かを費用比較して判断。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout co-warn">
+    <span class="ttl">判定に迷ったら</span>
+    <p>公式ドキュメント自身が「不明な場合はアカウントチームに相談して明確にしてください」と案内しています。ケースAとBの境界（例:「D365環境だがカスタムテーブルしか使っていない」）はグレーになりがちなので、Step 1〜5で集めた事実（フロー構成・環境・テーブル名・SKU）をそのまま添えて、<b>Microsoftアカウント担当または購入元の販売代理店に文書で確認</b>し、回答を証跡として残すのが最も安全です。</p>
+  </div>
+</section>
+
+<!-- ============ 6. ケース別対処 ============ -->
+<section id="s6">
+  <h2 class="sec">6. 判定結果ごとの対処方法</h2>
+
+  <h3 id="s6-1">6-1. <span class="badge bg-a">ケースA</span> 適用除外に該当 → 実質対応不要</h3>
+  <ul>
+    <li>追加ライセンスは不要。ただしレポート上の表示はすぐには消えない。</li>
+    <li><b>フローを開いて編集→そのまま保存</b>（再評価が走る）。PowerShellレポートへの反映は最大24時間、ポータルのバナーは最大7日。</li>
+    <li>レポートは48時間遅れなので、<b>2〜3日後に管理センターの「要注意」を再確認</b>。</li>
+    <li>それでも消えない場合は判定がグレーの可能性があるため、§5末尾のとおりMicrosoft側に文書確認。</li>
+    <li>棚卸の記録として「除外ルール該当と判断した根拠（環境名・テーブル名・公式Doc該当箇所）」を残しておくと、次回棚卸や監査時に再調査せずに済みます。</li>
+  </ul>
+
+  <h3 id="s6-2">6-2. <span class="badge bg-b">ケースB</span> アプリへの「関連付け」で解消する</h3>
+  <p>フローが実際にアプリを支えているのにシステムが認識していない場合は、関連付けを設定します。<b>追加費用ゼロ・画面操作のみ</b>です。</p>
+  <h4>方法①: Power Automateポータルから（作成者または共同所有者が実施）</h4>
+  <ol>
+    <li><a class="ext" href="https://make.powerautomate.com" target="_blank" rel="noopener">make.powerautomate.com</a> にサインイン → 対象環境を選択</li>
+    <li>［マイフロー］→ 対象フローを選択 → 詳細ページ右下の<b>「関連アプリ」タイルで［編集］</b></li>
+    <li><b>［関連付けの追加］</b>を選択 → <b>［Dynamics 365］タブ</b>（またはPower Appsタブ）を選び、対象アプリにチェック → <b>保存</b></li>
+  </ol>
+  <div class="callout co-warn">
+    <span class="ttl">アプリが一覧に出てこない場合</span>
+    <p>一覧には「<b>フローと同じデータソースを使うアプリ</b>」しか表示されません。出てこない＝同じデータソースを使っていない、環境が違う、またはアプリへのアクセス権がない、のいずれかです。出てこない時点で「実はコンテキスト外（ケースC）」の可能性が高まる、という診断材料にもなります。</p>
+  </div>
+  <h4>方法②: 管理者がPowerShellで一括関連付け</h4>
+  <p>管理者コマンド <code>Add-AdminFlowPowerAppContext</code> で一括設定できます（<a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/powerapps-powershell#associate-in-context-flows-to-an-app" target="_blank" rel="noopener">公式リファレンス</a>）。今回は1本だけなので方法①で十分です。</p>
+  <ul>
+    <li>関連付けは環境間でフローを展開しても維持される。関連付けたアプリが削除・未使用になるとフローはオフになる（依存関係が明示される）。</li>
+    <li>設定後、フローを編集→保存し、2〜3日後にレポートを再確認。</li>
+  </ul>
+
+  <h3 id="s6-3">6-3. <span class="badge bg-c">ケースC</span> コンテキスト外 → 4つの選択肢を費用比較して判断</h3>
+  <div class="scroll"><table>
+    <tr><th style="width:200px;">選択肢</th><th>内容</th><th>向いている状況</th><th>費用の目安</th></tr>
+    <tr>
+      <td>① Power Automate Premium<br>（ユーザー単位）</td>
+      <td>フロー所有者に割り当てる。自動化/スケジュールフローなら<b>所有者1名分だけ</b>でよい。40,000アクション/日。</td>
+      <td>自動化フローで、対象がこの1本＋今後も作成者が自動化を作る見込みがある場合</td>
+      <td>約¥2,248/ユーザー/月<span class="small">（参考値※）</span></td>
+    </tr>
+    <tr>
+      <td>② Power Automate Process<br>（フロー単位）</td>
+      <td>フロー自体にライセンスを割当。<b>実行ユーザー数無制限</b>・250,000アクション/日。フローをソリューションに入れる必要あり。</td>
+      <td>インスタントフローで実行者が多数いる場合、所有者交代の影響を受けたくない基幹フローの場合</td>
+      <td>約¥22,488/フロー/月<span class="small">（参考値※）</span>。1本のためには高額</td>
+    </tr>
+    <tr>
+      <td>③ 従量課金<br>（Pay-as-you-go）</td>
+      <td>環境をAzureサブスクリプションに接続し実行分だけ課金</td>
+      <td>実行頻度が非常に少ない場合の選択肢だが、Azure課金体系の管理が発生</td>
+      <td>実行量次第</td>
+    </tr>
+    <tr>
+      <td>④ 標準コネクタ構成へ改修<br>（D365/Dataverseをやめる）</td>
+      <td>入力の受け皿をSharePointリスト等の標準コネクタ圏に移し、E3の範囲内で完結させる。D365ライセンスも解約でき<b>逆にコスト削減</b>になる可能性</td>
+      <td>「バリデーション付き入力フォーム」という当初要件が標準機能で満たせる場合（下記）</td>
+      <td>0円＋改修工数（さらにD365ライセンス費が浮く）</td>
+    </tr>
+  </table></div>
+  <p class="small">※価格は2026年7月時点の一般公表情報にもとづく参考値です（Microsoft公式の<a class="ext" href="https://www.microsoft.com/ja-jp/power-platform/products/power-automate/pricing" target="_blank" rel="noopener">Power Automate価格ページ</a>および国内解説記事より）。契約形態(EA/CSP)で異なるため、正式見積は販売代理店に確認してください。</p>
+
+  <h4>④改修を検討する場合の観点（当初要件「Formsではバリデーションできない」への代替）</h4>
+  <p>どんなバリデーションが必要だったのかに依存するため断定はできませんが、E3の追加費用ゼロで実現できる可能性がある構成として以下が挙げられます。<b>作成者に「必要だった入力チェックの具体的内容」をヒアリングした上で</b>適否を判断してください。</p>
+  <ul>
+    <li><b>SharePointリストの列の入力検証／リストの入力規則</b>: 数式ベースで「値の範囲」「形式」「列間の整合性」チェックが可能（リスト設定→入力規則の設定）。</li>
+    <li><b>Power AppsでSharePointリストのフォームをカスタマイズ</b>: SharePointコネクタは標準なのでE3範囲。任意のロジックで入力制御可能。ただしフォーム利用者の使い勝手・保守性は要評価。</li>
+    <li><b>Forms＋フロー側での事後チェック</b>: Formsは受け付けて、フロー（標準コネクタのみ）で検証し、不備なら差し戻しメール。入力時点で止められない点は劣るが構成は最も単純。</li>
+  </ul>
+  <p class="small">※貴社のPower Platformゼロコスト連携方針（SPリスト統一・トリガーで課金境界が決まる）とも整合する方向です。</p>
+
+  <h3 id="s6-4">6-4. 併せて確認すべき「別の論点」2つ</h3>
+  <div class="callout co-risk">
+    <span class="ttl">論点1: 入力フォーム（アプリ）利用者側のライセンス</span>
+    <p>フローの警告とは別に、D365上に作った入力フォーム（モデル駆動アプリ等）を<b>作成者以外の社員が使っている</b>場合、その利用者にもD365またはPower Apps系のライセンスが原則必要です。「作成者1名にだけD365を割り当てて、フォームには大勢が入力している」構図だと、フロー以前にアプリ利用のライセンス不足が生じている可能性があります。利用者の人数と顔ぶれを必ず確認してください。</p>
+  </div>
+  <div class="callout co-risk">
+    <span class="ttl">論点2: 多重化（multiplexing）の禁止</span>
+    <p>「必要ライセンス数を減らす目的で、1つのアカウントやフローに処理を集約する」ことは、Microsoftのライセンス条項で多重化として明確に違反とされています。対処を検討する際、「全員分買わずに済むよう共有アカウント経由にする」といった回避策は取らないでください（上場企業のコンプライアンス上もリスク）。正攻法は②Processライセンス（フロー単位で実行者無制限＝多重化にならない公式な仕組み）です。</p>
+  </div>
+</section>
+
+<!-- ============ 7. リスクとタイムライン ============ -->
+<section id="s7">
+  <h2 class="sec">7. 放置した場合のリスクとタイムライン</h2>
+  <div class="scroll"><table>
+    <tr><th style="width:200px;">経過</th><th>影響</th><th>実務への示唆</th></tr>
+    <tr><td>現在（警告表示中）</td><td>フローは通常どおり動作。管理者へのメール通知が届いているはず（通知メールの受信日を確認→90日の起点）</td><td>通知メールを探して受信日を特定し、期限を逆算する</td></tr>
+    <tr><td>通知から90日</td><td>環境の作成・コピー・復元など<b>環境ライフサイクル操作の無効化</b></td><td>環境運用（本番移行・バックアップ復元）に支障が出る</td></tr>
+    <tr><td>通知から180日</td><td><b>フロー停止を含む強制措置</b>が実施され得る</td><td>当該業務が突然止まるリスク。ここまでに必ず対処完了</td></tr>
+    <tr><td>（参考）所有者がライセンスを失った場合</td><td>性能低下→通知→<b>14日で停止</b></td><td>作成者の異動・退職時は要注意。ソリューション化して所有者変更可能にしておくと安全</td></tr>
+  </table></div>
+  <p>いずれにしても「即停止」ではないため、<b>Step 1〜6の事実確認 → ケース判定 → 対処</b>を通常の稟議スピードで進めて十分間に合う時間軸です。</p>
+</section>
+
+<!-- ============ 8. チェックリスト ============ -->
+<section id="s8">
+  <h2 class="sec">8. 作成者ヒアリング＆確認チェックリスト（印刷用）</h2>
+
+  <h3>A. 自分で画面確認する項目</h3>
+  <div class="scroll"><table>
+    <tr><th style="width:60px;">✓</th><th style="width:300px;">項目</th><th>確認場所</th></tr>
+    <tr><td>☐</td><td>要注意の理由分類（3分類のどれか）</td><td>管理センター→ライセンス→Power Automate→要注意→詳細</td></tr>
+    <tr><td>☐</td><td>フローの種類（自動化/スケジュール/インスタント）</td><td>フロー詳細ページ「詳細」欄</td></tr>
+    <tr><td>☐</td><td>使用コネクタ全一覧とPREMIUMバッジの有無</td><td>フロー編集画面（全ステップを展開）</td></tr>
+    <tr><td>☐</td><td>Dataverse使用時: 対象テーブル名（標準エンティティかカスタムか）</td><td>フロー編集画面の各アクション設定</td></tr>
+    <tr><td>☐</td><td>フローの環境にD365アプリが入っているか</td><td>管理センター→環境→リソース→Dynamics 365アプリ</td></tr>
+    <tr><td>☐</td><td>所有者のD365ライセンスの正式SKU名</td><td>M365管理センター→ユーザー→ライセンスとアプリ</td></tr>
+    <tr><td>☐</td><td>「関連アプリ」タイルの設定状況</td><td>フロー詳細ページ右下</td></tr>
+    <tr><td>☐</td><td>管理者宛て通知メールの受信日（90日起点）</td><td>管理者メールボックス</td></tr>
+  </table></div>
+
+  <h3>B. 作成者にヒアリングする項目</h3>
+  <div class="scroll"><table>
+    <tr><th style="width:60px;">✓</th><th style="width:380px;">質問</th><th>何の判定に使うか</th></tr>
+    <tr><td>☐</td><td>D365で作ったのは何か（モデル駆動アプリ？ Dataverseのフォーム？ 画面のスクリーンショットをもらう）</td><td>「アプリ」の存在確認（ケースB判定）</td></tr>
+    <tr><td>☐</td><td>必要だった入力チェック（バリデーション）の具体的内容は何か</td><td>改修可否（§6-3④）</td></tr>
+    <tr><td>☐</td><td>そのフォーム/アプリに入力するのは誰か・何人か</td><td>利用者側ライセンス問題（§6-4論点1）とインスタントフローの実行者判定</td></tr>
+    <tr><td>☐</td><td>フローはそのフォーム/アプリのために作ったものか。アプリをやめたらフローも廃止してよいか</td><td>コンテキスト内外の自問①②</td></tr>
+    <tr><td>☐</td><td>フローの出力先・後続処理は何か（メール？ SharePoint？ 別システム？）</td><td>同じデータソースか（自問③）、代替構成の設計材料</td></tr>
+    <tr><td>☐</td><td>購入したD365ライセンスの製品名・本数・月額</td><td>SKU確認、改修時のコスト削減効果の算定</td></tr>
+  </table></div>
+</section>
+
+<!-- ============ 9. 不明事項 ============ -->
+<section id="s9">
+  <h2 class="sec">9. 本調査で確定できなかった事項（不明事項の明示）</h2>
+  <ul>
+    <li><b>警告メッセージの正確な文言・分類</b>: 実際の画面文言を確認していないため、「コンテキスト外フロー」分類との推定にもとづいて構成している。Step 1で理由分類の実物を確認して読み替えてほしい。</li>
+    <li><b>「D365環境にあるがカスタムテーブルのみ使用」のケースが適用除外になるかの公式明言</b>: 公式Docの除外条件は「Dynamicsエンティティと通信」と書かれており、カスタムテーブルのみの場合の扱いは明文化が見つからなかった。グレーな場合はMicrosoftアカウントチーム/代理店への文書確認を推奨（公式Doc自身も推奨している）。</li>
+    <li><b>価格</b>: ¥2,248/¥22,488は国内公表情報にもとづく参考値。契約形態(EA/CSP)・為替改定で変わるため正式見積が必要。</li>
+    <li><b>ライセンスレポートはプレビュー機能</b>であり、表示仕様は今後変わる可能性がある（本報告書の画面手順は2026年7月時点の公式Docにもとづく）。</li>
+    <li><b>当該フローの実際の構成</b>（トリガー・テーブル・環境）は未確認のため、ケースA/B/Cの確定はStep 1〜6の実施後となる。</li>
+  </ul>
+</section>
+
+<!-- ============ 10. 出典 ============ -->
+<section id="s10">
+  <h2 class="sec">10. 出典一覧（すべてMicrosoft Learn公式 ※価格の参考記事を除く）</h2>
+  <ol>
+    <li><a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/when-flows-are-turned-off" target="_blank" rel="noopener">プレミアム フローがライセンス適用の対象となる場合</a> — 適用の種類・90/180日タイムライン・D365所有者の適用除外ルール</li>
+    <li><a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/view-license-consumption-power-automate" target="_blank" rel="noopener">Power Automate のライセンス使用量を表示する (プレビュー)</a> — 「要注意」の3分類・レポートの列と操作</li>
+    <li><a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/faqs" target="_blank" rel="noopener">Power Automate のライセンスに関するよくあるご質問</a> — D365ライセンスに含まれる機能・コンテキスト判定の3つの自問・多重化・PowerShellスクリプト</li>
+    <li><a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/deep-dive-on-specific-license" target="_blank" rel="noopener">特定のライセンスを詳しく見る</a> — シードライセンス比較表（D365 Enterprise/Professional/Team Membersの権利差）・Processライセンス詳細</li>
+    <li><a class="ext" href="https://learn.microsoft.com/ja-jp/power-automate/associate-flow-to-app" target="_blank" rel="noopener">フローをアプリに関連付ける</a> — 関連付けの画面手順・アプリが一覧に出ない理由・PowerShell一括コマンド</li>
+    <li><a class="ext" href="https://learn.microsoft.com/ja-jp/power-platform/admin/power-automate-licensing/types" target="_blank" rel="noopener">Power Automate ライセンスの種類</a> — 標準/プレミアムコネクタとユーザー/容量ライセンスの整理</li>
+    <li><a class="ext" href="https://www.microsoft.com/ja-jp/power-platform/products/power-automate/pricing" target="_blank" rel="noopener">Power Automate 価格（Microsoft公式）</a> ／ 参考: <a class="ext" href="https://sananeblog.com/power-automate-pricing-license-guide-2026/" target="_blank" rel="noopener">国内価格解説記事(2026年版)</a></li>
+    <li><a class="ext" href="https://go.microsoft.com/fwlink/?linkid=2085130" target="_blank" rel="noopener">Microsoft Power Platform ライセンス ガイド（PDF）</a> — ライセンス条件の一次資料</li>
+  </ol>
+</section>
+
+</div>
+<footer>本報告書は2026年7月30日時点のMicrosoft Learn公式ドキュメント（一部プレビュー機能を含む）にもとづいて作成。最終的なライセンス判断はMicrosoftアカウントチームまたは販売代理店への確認を推奨します。</footer>
+</body>
+</html>
